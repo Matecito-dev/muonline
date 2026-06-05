@@ -367,6 +367,8 @@ bool NewRenderLogInScene(HDC hDC)
 {
     if (!InitLogIn) return false;
 
+    extern bool g_bZerolagActive;
+
     FogEnable = true;
 
     vec3_t pos;
@@ -407,17 +409,20 @@ bool NewRenderLogInScene(HDC hDC)
 
     if (!CUIMng::Instance().m_CreditWin.IsShow())
     {
-        RenderTerrain(false);
-        RenderCharactersClient();
-        RenderMount();
-        RenderObjects();
-        RenderJoints();
-        RenderEffects();
-        CheckSprites();
-        RenderLeaves();
-        RenderBoids();
-        RenderObjects_AfterCharacter();
-        ThePetProcess().RenderPets();
+        if (!g_bZerolagActive)
+        {
+            RenderTerrain(false);
+            RenderCharactersClient();
+            RenderMount();
+            RenderObjects();
+            RenderJoints();
+            RenderEffects();
+            CheckSprites();
+            RenderLeaves();
+            RenderBoids();
+            RenderObjects_AfterCharacter();
+            ThePetProcess().RenderPets();
+        }
     }
 
     BeginSprite();
@@ -426,7 +431,7 @@ bool NewRenderLogInScene(HDC hDC)
     EndSprite();
     BeginBitmap();
 
-    if (CCameraMove::GetInstancePtr()->IsTourMode())
+    if (CCameraMove::GetInstancePtr()->IsTourMode() && !g_bZerolagActive)
     {
         g_fMULogoAlpha += 0.02f;
         if (g_fMULogoAlpha > 10.0f) g_fMULogoAlpha = 10.0f;
@@ -442,26 +447,30 @@ bool NewRenderLogInScene(HDC hDC)
     SIZE Size;
     wchar_t Text[100];
 
-    g_pRenderText->SetFont(g_hFont);
+    if (!g_bZerolagActive)
+    {
+        g_pRenderText->SetFont(g_hFont);
 
-    InputTextWidth = 256;
-    glColor3f(0.8f, 0.7f, 0.6f);
-    g_pRenderText->SetTextColor(255, 255, 255, 255);
-    g_pRenderText->SetBgColor(0, 0, 0, 128);
+        InputTextWidth = 256;
+        glColor3f(0.8f, 0.7f, 0.6f);
+        g_pRenderText->SetTextColor(255, 255, 255, 255);
+        g_pRenderText->SetBgColor(0, 0, 0, 128);
 
-    wcscpy_s(Text, 100, I18N::Game::CCopyright2001Webzen);
-    GetTextExtentPoint32(g_pRenderText->GetFontDC(), Text, lstrlen(Text), &Size);
-    g_pRenderText->RenderText(335 - Size.cx * REFERENCE_WIDTH / WindowWidth, REFERENCE_HEIGHT - Size.cy * REFERENCE_WIDTH / WindowWidth - 1, Text);
+        wcscpy_s(Text, 100, I18N::Game::CCopyright2001Webzen);
+        GetTextExtentPoint32(g_pRenderText->GetFontDC(), Text, lstrlen(Text), &Size);
+        g_pRenderText->RenderText(335 - Size.cx * REFERENCE_WIDTH / WindowWidth,
+                                   REFERENCE_HEIGHT - Size.cy * REFERENCE_WIDTH / WindowWidth - 1, Text);
 
-    wcscpy_s(Text, 100, I18N::Game::AllRightsReserved);
+        wcscpy_s(Text, 100, I18N::Game::AllRightsReserved);
 
-    GetTextExtentPoint32(g_pRenderText->GetFontDC(), Text, lstrlen(Text), &Size);
-    g_pRenderText->RenderText(335, REFERENCE_HEIGHT - Size.cy * REFERENCE_WIDTH / WindowWidth - 1, Text);
+        GetTextExtentPoint32(g_pRenderText->GetFontDC(), Text, lstrlen(Text), &Size);
+        g_pRenderText->RenderText(335, REFERENCE_HEIGHT - Size.cy * REFERENCE_WIDTH / WindowWidth - 1, Text);
 
-    swprintf_s(Text, 100, I18N::Game::VerS, m_ExeVersion);
+        swprintf_s(Text, 100, I18N::Game::VerS, m_ExeVersion);
 
-    GetTextExtentPoint32(g_pRenderText->GetFontDC(), Text, lstrlen(Text), &Size);
-    g_pRenderText->RenderText(0, REFERENCE_HEIGHT - Size.cy * REFERENCE_WIDTH / WindowWidth - 1, Text);
+        GetTextExtentPoint32(g_pRenderText->GetFontDC(), Text, lstrlen(Text), &Size);
+        g_pRenderText->RenderText(0, REFERENCE_HEIGHT - Size.cy * REFERENCE_WIDTH / WindowWidth - 1, Text);
+    }
 
     RenderInfomation();
 

@@ -76,6 +76,11 @@ void CServerListManager::LoadServerListScript()
 
         CMultiLanguage::ConvertFromUtf8(sServerGroupInfo.m_szName, sServerGroupScript.m_szName);
 
+        wchar_t wszDescript[1024];
+        CMultiLanguage::ConvertFromUtf8(wszDescript, szDescript,
+                                        sServerGroupScript.m_nDescriptLen);
+        sServerGroupInfo.m_strDescript = wszDescript;
+
         sServerGroupInfo.m_byPos = sServerGroupScript.m_byPos;
         sServerGroupInfo.m_bySequence = sServerGroupScript.m_bySequence;
         for (i = 0; i < SLM_MAX_SERVER_COUNT; ++i)
@@ -155,6 +160,17 @@ bool CServerListManager::MakeServerGroup(IN int iServerGroupIndex, OUT CServerGr
     for (; i < MAX_SERVER_PER_GROUP; ++i)
         pServerGroup->m_abyNonPvpServer[i] = 0;
 
+    for (i = 0; i < MAX_SERVER_PER_GROUP; ++i)
+        pServerGroup->m_szServerNames[i][0] = L'\0';
+
+    wchar_t* ctx = nullptr;
+    wchar_t* token = ::wcstok(pServerGroup->m_szDescription, L";", &ctx);
+    for (i = 0; i < MAX_SERVER_PER_GROUP && token != nullptr; ++i)
+    {
+        ::wcscpy(pServerGroup->m_szServerNames[i], token);
+        token = ::wcstok(nullptr, L";", &ctx);
+    }
+
     return true;
 }
 
@@ -181,26 +197,46 @@ void CServerListManager::InsertServer(CServerGroup* pServerGroup, int iConnectIn
         iTextIndex = 562;
     }
 
+    int subIdx = pServerInfo->m_iIndex - 1;
+    bool hasCustomName = (subIdx >= 0 && subIdx < MAX_SERVER_PER_GROUP &&
+                           pServerGroup->m_szServerNames[subIdx][0] != L'\0');
+
     switch (pServerInfo->m_byNonPvP)
     {
     case 0:
-        mu_swprintf(pServerInfo->m_bName, L"%ls-%d %ls", pServerGroup->m_szName,
-            pServerInfo->m_iIndex, I18N::Game::Lookup(iTextIndex));
+        if (hasCustomName)
+            mu_swprintf(pServerInfo->m_bName, L"%ls %ls",
+                pServerGroup->m_szServerNames[subIdx], I18N::Game::Lookup(iTextIndex));
+        else
+            mu_swprintf(pServerInfo->m_bName, L"%ls-%d %ls", pServerGroup->m_szName,
+                pServerInfo->m_iIndex, I18N::Game::Lookup(iTextIndex));
         break;
 
     case 1:
-        mu_swprintf(pServerInfo->m_bName, L"%ls-%d(Non-PVP) %ls", pServerGroup->m_szName,
-            pServerInfo->m_iIndex, I18N::Game::Lookup(iTextIndex));
+        if (hasCustomName)
+            mu_swprintf(pServerInfo->m_bName, L"%ls(Non-PVP) %ls",
+                pServerGroup->m_szServerNames[subIdx], I18N::Game::Lookup(iTextIndex));
+        else
+            mu_swprintf(pServerInfo->m_bName, L"%ls-%d(Non-PVP) %ls", pServerGroup->m_szName,
+                pServerInfo->m_iIndex, I18N::Game::Lookup(iTextIndex));
         break;
 
     case 2:
-        mu_swprintf(pServerInfo->m_bName, L"%ls-%d(Gold PVP) %ls", pServerGroup->m_szName,
-            pServerInfo->m_iIndex, I18N::Game::Lookup(iTextIndex));
+        if (hasCustomName)
+            mu_swprintf(pServerInfo->m_bName, L"%ls(Gold PVP) %ls",
+                pServerGroup->m_szServerNames[subIdx], I18N::Game::Lookup(iTextIndex));
+        else
+            mu_swprintf(pServerInfo->m_bName, L"%ls-%d(Gold PVP) %ls", pServerGroup->m_szName,
+                pServerInfo->m_iIndex, I18N::Game::Lookup(iTextIndex));
         break;
 
     case 3:
-        mu_swprintf(pServerInfo->m_bName, L"%ls-%d(Gold) %ls", pServerGroup->m_szName,
-            pServerInfo->m_iIndex, I18N::Game::Lookup(iTextIndex));
+        if (hasCustomName)
+            mu_swprintf(pServerInfo->m_bName, L"%ls(Gold) %ls",
+                pServerGroup->m_szServerNames[subIdx], I18N::Game::Lookup(iTextIndex));
+        else
+            mu_swprintf(pServerInfo->m_bName, L"%ls-%d(Gold) %ls", pServerGroup->m_szName,
+                pServerInfo->m_iIndex, I18N::Game::Lookup(iTextIndex));
         break;
     }
 
@@ -242,6 +278,23 @@ CServerGroup* CServerListManager::GetServerGroupByBtnPos(int iBtnPos)
         if (iterServerGroup->second->m_iBtnPos == iBtnPos)
             return iterServerGroup->second;
 
+        iterServerGroup++;
+    }
+
+    return NULL;
+}
+
+CServerGroup* CServerListManager::GetServerGroupByIterIndex(int index)
+{
+    int i = 0;
+    auto iterServerGroup = m_mapServerGroup.begin();
+
+    while (iterServerGroup != m_mapServerGroup.end())
+    {
+        if (i == index)
+            return iterServerGroup->second;
+
+        i++;
         iterServerGroup++;
     }
 

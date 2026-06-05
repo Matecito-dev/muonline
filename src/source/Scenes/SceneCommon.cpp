@@ -49,6 +49,8 @@ bool& EnableMainRender = g_sceneInit.GetEnableMainRender();
 #include "GameLogic/Items/PersonalShopTitleImp.h"
 #include "GameLogic/Items/CComGem.h"
 #include "UI/Legacy/UIMng.h"
+#include "UI/ZerolagUI.h"
+extern bool g_bZerolagActive;
 
 // External variable declarations (defined in ZzzScene.cpp or other files)
 extern wchar_t AbuseFilter[][20];
@@ -280,7 +282,7 @@ void RenderInfomation()
 
     if (SceneFlag == LOG_IN_SCENE || SceneFlag == CHARACTER_SCENE)
     {
-        RenderCursor();
+        if(!g_bZerolagActive) RenderCursor();
     }
 
     RenderInfomation3D();

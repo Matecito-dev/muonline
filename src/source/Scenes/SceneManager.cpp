@@ -43,6 +43,7 @@ FrameTimingState g_frameTiming;
 #include "Platform/Windows/Winmain.h"
 #include "Camera/CameraManager.h"
 #include "Camera/CameraMode.h"
+#include "UI/ZerolagUI.h"
 
 #ifdef _EDITOR
 #include "../MuEditor/Core/MuEditorCore.h"
@@ -1000,6 +1001,13 @@ void MainScene(HDC hDC)
     UpdateCoreSystems();
     SetWorldClearColor();
 
+    extern bool g_bZerolagActive;
+    if (g_bZerolagActive && SceneFlag == CHARACTER_SCENE)
+    {
+        glClearColor(0.96f, 0.96f, 0.94f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+
     bool Success = false;
 
     try
@@ -1011,11 +1019,11 @@ void MainScene(HDC hDC)
 
         if (Success)
         {
+            ZerolagUI::Instance().Render();
+
 #ifdef _EDITOR
-            // Always render ImGui (shows "Open Editor" button when closed, or full UI when open)
             g_MuEditorCore.Render();
 
-            // Render game cursor on top of ImGui if not hovering UI
             extern bool g_bRenderGameCursor;
             if (g_bRenderGameCursor)
             {

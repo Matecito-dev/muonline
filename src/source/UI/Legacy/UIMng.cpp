@@ -8,6 +8,8 @@
 #include "Audio/DSPlaySound.h"
 #include "Render/Sprites/Sprite.h"
 #include "UI/Widgets/GaugeBar.h"
+#include "UI/ZerolagUI.h"
+#include "Network/Server/WSclient.h"
 #include "Render/Textures/ZzzOpenglUtil.h"
 #include "Engine/Object/ZzzInfomation.h"
 #include "Render/Models/ZzzBMD.h"
@@ -209,27 +211,6 @@ void CUIMng::CreateLoginScene()
 
     m_OptionWin.Create();
     m_WinList.AddHead(&m_OptionWin);
-
-    m_LoginMainWin.Create();
-    m_WinList.AddHead(&m_LoginMainWin);
-
-    int nBaseY = int(567.0f / 600.0f * (float)rInput.GetScreenHeight());
-    m_LoginMainWin.SetPosition(30, nBaseY - m_LoginMainWin.GetHeight() - 11);
-
-    m_ServerSelWin.Create();
-    m_WinList.AddHead(&m_ServerSelWin);
-    m_ServerSelWin.SetPosition(
-        (rInput.GetScreenWidth() - m_ServerSelWin.GetWidth()) / 2,
-        (rInput.GetScreenHeight() - m_ServerSelWin.GetHeight()) / 2);
-
-    m_LoginWin.Create();
-    m_WinList.AddHead(&m_LoginWin);
-    m_LoginWin.SetPosition(
-        (rInput.GetScreenWidth() - m_LoginWin.GetWidth()) / 2,
-        (rInput.GetScreenHeight() - m_LoginWin.GetHeight()) * 2 / 3);
-
-    m_CreditWin.Create();
-    m_WinList.AddHead(&m_CreditWin);
 
     m_bSysMenuWinShow = false;
     m_nScene = UIM_SCENE_LOGIN;
@@ -780,6 +761,30 @@ void CUIMng::PopUpMsgWin(int nMsgCode, wchar_t* pszMsg)
         return;
 
     if (UIM_SCENE_MAIN == m_nScene)	return;
+
+    extern bool g_bZerolagActive;
+    if (g_bZerolagActive)
+    {
+        m_MsgWin.PopUp(nMsgCode, pszMsg);
+
+        char utf8[256] = {};
+        WideCharToMultiByte(CP_UTF8, 0, m_MsgWin.GetMessageText(), -1, utf8, 256,
+                            nullptr, nullptr);
+
+        HideWin(&m_MsgWin);
+
+        switch (nMsgCode)
+        {
+        case RECEIVE_LOG_IN_FAIL_ID_CONNECTED:
+        case RECEIVE_LOG_IN_FAIL_PASSWORD:
+        case RECEIVE_LOG_IN_FAIL_ID:
+            CurrentProtocolState = RECEIVE_JOIN_SERVER_SUCCESS;
+            break;
+        }
+
+        ZerolagUI::Instance().ShowError(utf8);
+        return;
+    }
 
     m_MsgWin.PopUp(nMsgCode, pszMsg);
 }

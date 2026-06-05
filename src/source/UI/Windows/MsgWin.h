@@ -39,6 +39,7 @@ public:
     void Show(bool bShow);
     bool CursorInWin(int nArea);
     void PopUp(int nMsgCode, wchar_t* pszMsg = nullptr);
+    const wchar_t* GetMessageText() const { return m_aszMsg[0]; }
 
 protected:
     void PreRelease();

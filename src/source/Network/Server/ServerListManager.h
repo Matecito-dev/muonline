@@ -35,6 +35,7 @@ public:
     void SetFirst();
     bool GetNext(OUT CServerGroup*& pServerGroup);
     CServerGroup* GetServerGroupByBtnPos(int iBtnPos);
+    CServerGroup* GetServerGroupByIterIndex(int index);
 
     int GetServerGroupSize();
 

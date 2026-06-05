@@ -57,6 +57,10 @@
 #include "Camera/CameraConfig.h"
 #include "Camera/CameraProjection.h"
 #include "I18N/All.h"
+#include "UI/ZerolagUI.h"
+#include "imgui_impl_win32.h"
+// Forward declare ImGui WndProc handler
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 #ifdef _EDITOR
 #include "../MuEditor/Core/MuEditorCore.h"
@@ -67,6 +71,7 @@
 // Forward declare ImGui WndProc handler
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 #endif
+
 
 CUIMercenaryInputBox* g_pMercenaryInputBox = nullptr;
 CUITextInputBox* g_pSingleTextInputBox = nullptr;
@@ -327,6 +332,7 @@ void DestroyWindow()
     g_MuEditorConfig.Save();
 #endif
 
+
     CUIMng::Instance().Release();
 
     //. release font handle
@@ -432,6 +438,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
     }
 
+    // Forward events to ZerolagUI ImGui
+    if (ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam))
+        return true;
+
 #ifdef _EDITOR
     // Only forward messages to ImGui when editor is open
     // When editor is closed, we handle button clicks manually in RenderToolbarOpen
@@ -441,6 +451,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return true;
     }
 #endif
+
 
     switch (msg)
     {
@@ -603,6 +614,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     default:
         break;
     }
+
 
     MouseLButtonDBClick = false;
     if (MouseLButtonPop == true && (g_iMousePopPosition_x != MouseX || g_iMousePopPosition_y != MouseY))
@@ -915,7 +927,10 @@ MSG MainLoop()
                 g_MuEditorCore.Update();
 #endif
 
+
                 // Render game scene (ImGui rendering happens inside before SwapBuffers)
+                ZerolagUI::Instance().NewFrame();
+
                 RenderScene(g_hDC);
             }
         }
@@ -1329,18 +1344,20 @@ int APIENTRY WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLin
     }
 
 #ifdef _EDITOR
-    // Initialize MU Editor
-    g_MuEditorCore.Initialize(g_hWnd, g_hDC);
-
-    // Check for --editor command line flag
+    // Check for --editor command line flag. MuEditor is only initialized when
+    // actually requested, avoiding loading system CJK fonts that may not exist
+    // (e.g. in Wine) and keeping ImGui contexts to one unless editor is needed.
     if (szCmdLine && wcsstr(GetCommandLineW(), L"--editor"))
     {
+        g_MuEditorCore.Initialize(g_hWnd, g_hDC);
         g_MuEditorCore.SetEnabled(true);
         fwprintf(stderr, L"[Editor] Starting in editor mode (--editor flag detected)\n");
         std::fflush(stderr);
     }
 #endif
 
+
+    ZerolagUI::Instance().Initialize(g_hWnd);
     g_ErrorReport.WriteImeInfo( g_hWnd);
     g_ErrorReport.AddSeparator();
 

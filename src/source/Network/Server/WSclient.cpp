@@ -484,8 +484,9 @@ void ReceiveServerList(const BYTE* ReceiveBuffer)
         Offset += sizeof(PRECEIVE_SERVER_LIST);
     }
 
+    extern bool g_bZerolagActive;
     CUIMng& rUIMng = CUIMng::Instance();
-    if (!rUIMng.m_CreditWin.IsShow())
+    if (!g_bZerolagActive && !rUIMng.m_CreditWin.IsShow())
     {
         rUIMng.ShowWin(&rUIMng.m_ServerSelWin);
         rUIMng.m_ServerSelWin.UpdateDisplay();

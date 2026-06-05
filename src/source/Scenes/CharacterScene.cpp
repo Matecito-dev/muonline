@@ -292,21 +292,30 @@ static void ApplySelectedCharacterLighting()
  */
 static void RenderCharacterScene3D()
 {
-    RenderTerrain(false);
-    RenderObjects();
-    RenderCharactersClient();
+    extern bool g_bZerolagActive;
 
-    if (!CUIMng::Instance().IsCursorOnUI())
-        SelectObjects();
+    if (g_bZerolagActive)
+    {
+        RenderCharactersClient();
+    }
+    else
+    {
+        RenderTerrain(false);
+        RenderObjects();
+        RenderCharactersClient();
 
-    RenderMount();
-    RenderBlurs();
-    RenderJoints();
-    RenderEffects();
-    ThePetProcess().RenderPets();
-    RenderBoids();
-    RenderObjects_AfterCharacter();
-    CheckSprites();
+        if (!CUIMng::Instance().IsCursorOnUI())
+            SelectObjects();
+
+        RenderMount();
+        RenderBlurs();
+        RenderJoints();
+        RenderEffects();
+        ThePetProcess().RenderPets();
+        RenderBoids();
+        RenderObjects_AfterCharacter();
+        CheckSprites();
+    }
 }
 
 /**
@@ -397,7 +406,10 @@ bool NewRenderCharacterScene(HDC hDC)
     SetupCharacterSceneViewport(width, height);
     ApplySelectedCharacterLighting();
     RenderCharacterScene3D();
-    RenderSelectedCharacterEffects();
+
+    extern bool g_bZerolagActive;
+    if (!g_bZerolagActive)
+        RenderSelectedCharacterEffects();
 
 #ifdef _EDITOR
     if (CameraManager::Instance().GetCurrentMode() == CameraMode::FreeFly)
@@ -408,7 +420,9 @@ bool NewRenderCharacterScene(HDC hDC)
     }
 #endif
 
-    RenderCharacterSceneUI();
+    extern bool g_bZerolagActive;
+    if (!g_bZerolagActive)
+        RenderCharacterSceneUI();
 
     // Handle option window in login/character scenes (can't use full g_pNewUISystem update)
     if (g_pNewUISystem->IsVisible(SEASON3B::INTERFACE_OPTION))

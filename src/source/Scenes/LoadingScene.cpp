@@ -14,6 +14,8 @@
 #include "Engine/Object/ZzzInterface.h"
 #include "SceneCommon.h"
 #include "UI/NewUI/Dialogs/ReconnectDialog.h"
+#include "UI/ZerolagUI.h"
+#include "Core/Utilities/LoadingProgress.h"
 
 
 #ifdef _EDITOR
@@ -76,10 +78,22 @@ void LoadingScene(HDC hDC)
         LoadingWorld = 9999999;
 
         InitLoading = true;
+
+        Core::LoadingProgress::Instance().BeginPhase("Loading backgrounds", 4);
+
         LoadBitmap(L"Interface\\LSBg01.JPG", BITMAP_TITLE, GL_LINEAR);
+        Core::LoadingProgress::Instance().Advance();
+
         LoadBitmap(L"Interface\\LSBg02.JPG", BITMAP_TITLE + 1, GL_LINEAR);
+        Core::LoadingProgress::Instance().Advance();
+
         LoadBitmap(L"Interface\\LSBg03.JPG", BITMAP_TITLE + 2, GL_LINEAR);
+        Core::LoadingProgress::Instance().Advance();
+
         LoadBitmap(L"Interface\\LSBg04.JPG", BITMAP_TITLE + 3, GL_LINEAR);
+        Core::LoadingProgress::Instance().Advance();
+
+        Core::LoadingProgress::Instance().EndPhase();
 
         ::StopMp3(MUSIC_LOGIN_THEME);
 
@@ -97,11 +111,12 @@ void LoadingScene(HDC hDC)
     ::EndBitmap();
     ::EndOpengl();
     ::glFlush();
+
+    ZerolagUI::Instance().Render();
+
 #ifdef _EDITOR
-    // Always render ImGui (shows "Open Editor" button when closed, or full UI when open)
     g_MuEditorCore.Render();
 
-    // Render game cursor on top of ImGui if not hovering UI
     extern bool g_bRenderGameCursor;
     if (g_bRenderGameCursor)
     {

@@ -93,31 +93,34 @@ if(ENABLE_EDITOR)
   list(APPEND MU_MAIN_SOURCES ${MU_EDITOR_SOURCES})
 endif()
 
-# ImGui static library (required when editor is enabled)
-if(ENABLE_EDITOR)
-  mu_ensure_submodule("ThirdParty/imgui"
-    INDICATOR "imgui.cpp"
-    URL "https://github.com/ocornut/imgui.git")
+# ImGui static library (required for ZerolagUI)
+mu_ensure_submodule("ThirdParty/imgui"
+  INDICATOR "imgui.cpp"
+  URL "https://github.com/ocornut/imgui.git")
 
-  add_library(imgui STATIC
-    "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/imgui.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/imgui_draw.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/imgui_tables.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/imgui_widgets.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/backends/imgui_impl_win32.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/backends/imgui_impl_opengl2.cpp"
-  )
+add_library(imgui STATIC
+  "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/imgui.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/imgui_draw.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/imgui_tables.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/imgui_widgets.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/backends/imgui_impl_win32.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/backends/imgui_impl_opengl2.cpp"
+)
 
-  target_include_directories(imgui PUBLIC
-    "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/backends"
-  )
+target_include_directories(imgui PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/backends"
+)
 
-  # <-- Force C++20 for ImGui here
-  target_compile_features(imgui PUBLIC cxx_std_20)
-endif()
+target_compile_features(imgui PUBLIC cxx_std_20)
 
 add_executable(Main ${MU_MAIN_SOURCES})
+
+# Ensure Main inherits imgui includes
+target_include_directories(Main PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui"
+  "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/imgui/backends"
+)
 
 # <-- Force C++20 for Main here
 target_compile_features(Main PUBLIC cxx_std_20)
@@ -391,6 +394,69 @@ if (DOTNET_EXECUTABLE)
       COMMAND ${CMAKE_COMMAND} -E echo "=== DEBUG: ClientLibrary DLL copy complete"
       COMMENT "Copying ClientLibrary DLL to build directory"
     )
+  else()
+    # ── Native AOT cross-compile not possible ──
+    # Use a pre-built DLL. Three resolution levels:
+    #   1. MU_PREBUILT_CLIENTLIBRARY_DLL cache var (CI or user override)
+    #   2. Default path under _deps/mingw-i686/
+    #   3. FATAL_ERROR if nothing is found (production builds must not ship without the DLL)
+    set(MU_PREBUILT_CLIENTLIBRARY_DLL "" CACHE FILEPATH
+      "Path to pre-built MUnique.Client.Library.dll (Native AOT, win-x86 or win-x64)")
+
+    set(_mu_dll_source "")
+
+    if(MU_PREBUILT_CLIENTLIBRARY_DLL)
+      if(EXISTS "${MU_PREBUILT_CLIENTLIBRARY_DLL}")
+        set(_mu_dll_source "${MU_PREBUILT_CLIENTLIBRARY_DLL}")
+      else()
+        message(FATAL_ERROR
+          "MU_PREBUILT_CLIENTLIBRARY_DLL is set but the file was not found:\n"
+          "  ${MU_PREBUILT_CLIENTLIBRARY_DLL}")
+      endif()
+    endif()
+
+    if(NOT _mu_dll_source)
+      set(_mu_default_dll
+        "${CMAKE_CURRENT_SOURCE_DIR}/../_deps/mingw-i686/MUnique.Client.Library.dll")
+
+      if(EXISTS "${_mu_default_dll}")
+        set(_mu_dll_source "${_mu_default_dll}")
+      endif()
+    endif()
+
+    if(NOT _mu_dll_source)
+      message(FATAL_ERROR
+        "MUnique.Client.Library.dll cannot be built (cross-OS Native AOT is not\n"
+        "supported) and no pre-built DLL was found.\n"
+        "  Expected default: ${_mu_default_dll}\n"
+        "Options:\n"
+        "  1. Install Windows .NET SDK (dotnet.exe) for WSL interop\n"
+        "  2. Set MU_PREBUILT_CLIENTLIBRARY_DLL=/absolute/path/to/dll\n"
+        "  3. Copy the Native AOT DLL to _deps/mingw-i686/MUnique.Client.Library.dll\n"
+        "     (build it on Windows with: dotnet publish -c Release -r win-x86)")
+    endif()
+
+    message(STATUS "Using pre-built ClientLibrary DLL: ${_mu_dll_source}")
+
+    add_custom_command(
+      OUTPUT "${DOTNET_DLL_PATH}"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${_mu_dll_source}" "${DOTNET_DLL_PATH}"
+      COMMENT "Copying pre-built ClientLibrary DLL to build tree"
+      VERBATIM
+    )
+
+    add_custom_target(ClientLibrary DEPENDS "${DOTNET_DLL_PATH}")
+    add_dependencies(Main ClientLibrary)
+    set_target_properties(ClientLibrary PROPERTIES EXCLUDE_FROM_ALL TRUE)
+
+    add_custom_command(TARGET Main POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${DOTNET_DLL_PATH}"
+        $<TARGET_FILE_DIR:Main>
+      COMMENT "Copying ClientLibrary DLL to executable directory"
+      VERBATIM
+    )
   endif()
 
   # ConstantsReplacer build target
@@ -541,13 +607,16 @@ target_link_libraries(Main PRIVATE
   SDL3_mixer::SDL3_mixer
 )
 
-# Link ImGui for all platforms when editor is enabled
-if(ENABLE_EDITOR)
-  target_link_libraries(Main PRIVATE imgui)
+# Static libgcc/libstdc++ for Wine compatibility (prevents wow64 crash)
+if (CMAKE_CXX_COMPILER MATCHES "mingw32")
+  target_link_options(Main PRIVATE -static-libgcc -static-libstdc++)
+endif()
+
+# Link ImGui (required for ZerolagUI)
+target_link_libraries(Main PRIVATE imgui)
   # MinGW's linker is order-sensitive: opengl32 and dwmapi (needed by ImGui
   # backends) must appear after the imgui static library.  MSVC already links
   # these earlier and doesn't care about order.
   if (NOT MSVC)
     target_link_libraries(Main PRIVATE opengl32 dwmapi)
   endif()
-endif()

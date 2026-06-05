@@ -34,6 +34,7 @@ public:
     BYTE	m_abyNonPvpServer[MAX_SERVER_PER_GROUP];
     wchar_t	m_szName[MAX_TEXT_LENGTH];
     wchar_t	m_szDescription[MAX_TEXT_LENGTH];
+    wchar_t	m_szServerNames[MAX_SERVER_PER_GROUP][MAX_TEXT_LENGTH];
 
     type_listServer				m_listServerInfo;
 
